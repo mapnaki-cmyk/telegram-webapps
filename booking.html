@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Запись на услуги</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--tg-theme-bg-color, #1a1a2e);
+            color: var(--tg-theme-text-color, #ffffff);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        .header {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* Steps indicator */
+        .steps-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            gap: 0;
+        }
+
+        .step-dot {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 700;
+            background: var(--tg-theme-secondary-bg-color, #16213e);
+            color: var(--tg-theme-hint-color, #a0a0b0);
+            border: 2px solid rgba(255,255,255,0.08);
+            transition: all 0.4s ease;
+            position: relative;
+            z-index: 2;
+        }
+
+        .step-dot.active {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: #fff;
+            border-color: transparent;
+            box-shadow: 0 4px 15px rgba(240, 147, 251, 0.3);
+            transform: scale(1.1);
+        }
+
+        .step-dot.completed {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: #fff;
+            border-color: transparent;
+        }
+
+        .step-line {
+            width: 40px;
+            height: 3px;
+            background: rgba(255,255,255,0.08);
+            transition: background 0.4s ease;
+        }
+
+        .step-line.active {
+            background: linear-gradient(90deg, #2ecc71, #f093fb);
+        }
+
+        /* Content area */
+        .content {
+            padding: 0 20px 100px;
+            position: relative;
+        }
+
+        .step-content {
+            display: none;
+            animation: slideIn 0.4s ease forwards;
+        }
+
+        .step-content.active {
+            display: block;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes slideOut {
+            from {
+                opacity: 1;
+                transform: translateX(0);
+            }
+            to {
+                opacity: 0;
+                transform: translateX(-30px);
+            }
+        }
+
+        .step-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: var(--tg-theme-text-color, #fff);
+        }
+
+        /* Service cards */
+        .service-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px;
+            background: var(--tg-theme-secondary-bg-color, #16213e);
+            border-radius: 14px;
+            margin-bottom: 10px;
+            border: 2px solid rgba(255,255,255,0.05);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .service-card:active {
+            transform: scale(0.98);
+        }
+
+        .service-card.selected {
+            border-color: #f093fb;
+            box-shadow: 0 4px 20px rgba(240, 147, 251, 0.2);
+        }
+
+        .service-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .service-info {
+            flex: 1;
+        }
+
+        .service-name {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .service-meta {
+            font-size: 13px;
+            color: var(--tg-theme-hint-color, #a0a0b0);
+        }
+
+        .service-price {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--tg-theme-link-color, #f093fb);
+        }
+
+        /* Master cards */
+        .master-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px;
+            background: var(--tg-theme-secondary-bg-color, #16213e);
+            border-radius: 14px;
+            margin-bottom: 10px;
+            border: 2px solid rgba(255,255,255,0.05);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .master-card:active {
+            transform: scale(0.98);
+        }
+
+        .master-card.selected {
+            border-color: #f093fb;
+            box-shadow: 0 4px 20px rgba(240, 147, 251, 0.2);
+        }
+
+        .master-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+
+        .master-info {
+            flex: 1;
+        }
+
+        .master-name {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .master-rating {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .star {
+            color: #ffd700;
+            font-size: 14px;
+        }
+
+        .star.empty {
+            color: rgba(255,255,255,0.15);
+        }
+
+        .rating-value {
+            font-size: 13px;
+            color: var(--tg-theme-hint-color, #a0a0b0);
+            margin-left: 4px;
+        }
+
+        /* Calendar */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .day-label {
+            text-align: center;
+            font-size: 12px;
+            color: var(--tg-theme-hint-color, #a0a0b0);
+            font-weight: 600;
+            padding: 8px 0;
+        }
+
+        .day-cell {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: var(--tg-theme-secondary-bg-color, #16213e);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .day-cell:active {
+            transform: scale(0.92);
+        }
+
+        .day-cell.selected {
+            border-color: #f093fb;
+            background: rgba(240, 147, 251, 0.1);
+            box-shadow: 0 4px 15px rgba(240, 147, 251, 0.2);
+        }
+
+        .day-cell.today {
+            border-color: rgba(240, 147, 251, 0.3);
+        }
+
+        .day-number {
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .day-name {
+            font-size: 10px;
+            color: var(--tg-theme-hint-color, #a0a0b0);
+            margin-top: 2px;
+        }
+
+        /* Time slots */
+        .time-slots {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .time-slot {
+            padding: 14px 10px;
+            text-align: center;
+            border-radius: 12px;
+            background: var(--tg-theme-secondary-bg-color, #16213e);
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid rgba(255,255,255,0.05);
+        }
+
+        .time-slot:active {
+            transform: scale(0.95);
+        }
+
+        .time-slot.selected {
+            border-color: #f093fb;
+            background: rgba(240, 147, 251, 0.1);
+            box-shadow: 0 4px 15px rgba(240, 147, 251, 0.2);
+        }
+
+        .time-slot.disabled {
+            opacity: 0.35;
+            pointer-events: none;
+            text-decoration: line-through;
+        }
+
+        /* Confirmation card */
+        .confirm-card {
+            background: var(--tg-theme-secondary-bg-color, #16213e);
+            border-radius: 18px;
+            padding: 24px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .confirm-icon {
+            text-align: center;
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .confirm-title {
+            text-align: center;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+
+        .confirm-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .confirm-row:last-child {
+            border-bottom: none;
+        }
+
+        .confirm-label {
+            font-size: 14px;
+            color: var(--tg-theme-hint-color, #a0a0b0);
+        }
+
+        .confirm-value {
+            font-size: 14px;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        /* Bottom button */
+        .bottom-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 16px 20px;
+            background: var(--tg-theme-bg-color, #1a1a2e);
+            border-top: 1px solid rgba(255,255,255,0.05);
+            z-index: 100;
+        }
+
+        .next-btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+            color: #fff;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(240, 147, 251, 0.3);
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        .next-btn.enabled {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .next-btn:active {
+            transform: scale(0.97);
+        }
+
+        /* Success animation */
+        .success-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--tg-theme-bg-color, #1a1a2e);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+
+        .success-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .success-check {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            margin-bottom: 20px;
+            animation: popIn 0.5s ease;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .success-text {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .success-sub {
+            font-size: 14px;
+            color: var(--tg-theme-hint-color, #a0a0b0);
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <h1>✨ Запись на услуги</h1>
+    </div>
+
+    <!-- Steps Indicator -->
+    <div class="steps-indicator">
+        <div class="step-dot active" id="dot-1">1</div>
+        <div class="step-line" id="line-1"></div>
+        <div class="step-dot" id="dot-2">2</div>
+        <div class="step-line" id="line-2"></div>
+        <div class="step-dot" id="dot-3">3</div>
+        <div class="step-line" id="line-3"></div>
+        <div class="step-dot" id="dot-4">4</div>
+    </div>
+
+    <!-- Content -->
+    <div class="content">
+        <!-- Step 1: Service -->
+        <div class="step-content active" id="step-1">
+            <div class="step-title">Выберите услугу</div>
+            <div id="servicesList"></div>
+        </div>
+
+        <!-- Step 2: Master -->
+        <div class="step-content" id="step-2">
+            <div class="step-title">Выберите мастера</div>
+            <div id="mastersList"></div>
+        </div>
+
+        <!-- Step 3: Date -->
+        <div class="step-content" id="step-3">
+            <div class="step-title">Выберите дату</div>
+            <div class="calendar-grid" id="calendarGrid"></div>
+        </div>
+
+        <!-- Step 4: Time -->
+        <div class="step-content" id="step-4">
+            <div class="step-title">Выберите время</div>
+            <div class="time-slots" id="timeSlots"></div>
+        </div>
+
+        <!-- Confirmation -->
+        <div class="step-content" id="step-confirm">
+            <div class="confirm-card" id="confirmCard"></div>
+        </div>
+    </div>
+
+    <!-- Bottom Bar -->
+    <div class="bottom-bar">
+        <button class="next-btn" id="nextBtn" onclick="nextStep()">Далее</button>
+    </div>
+
+    <!-- Success Overlay -->
+    <div class="success-overlay" id="successOverlay">
+        <div class="success-check">✓</div>
+        <div class="success-text">Вы записаны!</div>
+        <div class="success-sub">Данные отправлены</div>
+    </div>
+
+    <script>
+        // Initialize Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        // Data
+        const services = [
+            { id: 1, name: 'Стрижка', price: 1500, duration: 60, emoji: '💇', gradient: 'linear-gradient(135deg, #667eea, #764ba2)' },
+            { id: 2, name: 'Маникюр', price: 2000, duration: 90, emoji: '💅', gradient: 'linear-gradient(135deg, #f093fb, #f5576c)' },
+            { id: 3, name: 'Массаж', price: 2500, duration: 60, emoji: '💆', gradient: 'linear-gradient(135deg, #4facfe, #00f2fe)' },
+            { id: 4, name: 'Косметология', price: 3000, duration: 45, emoji: '✨', gradient: 'linear-gradient(135deg, #43e97b, #38f9d7)' }
+        ];
+
+        const masters = [
+            { id: 1, name: 'Анна', rating: 4.9, emoji: '👩‍🦰', gradient: 'linear-gradient(135deg, #f093fb, #f5576c)' },
+            { id: 2, name: 'Мария', rating: 4.7, emoji: '👩‍🦱', gradient: 'linear-gradient(135deg, #a18cd1, #fbc2eb)' },
+            { id: 3, name: 'Дмитрий', rating: 4.8, emoji: '👨', gradient: 'linear-gradient(135deg, #4facfe, #00f2fe)' }
+        ];
+
+        const timeSlots = [
+            '09:00', '10:00', '11:00', '12:00', '13:00',
+            '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'
+        ];
+
+        // State
+        let currentStep = 1;
+        let selectedService = null;
+        let selectedMaster = null;
+        let selectedDate = null;
+        let selectedTime = null;
+
+        // Disabled time slots (random for demo)
+        const disabledSlots = new Set(['12:00', '15:00', '18:00']);
+
+        // Render services
+        function renderServices() {
+            const container = document.getElementById('servicesList');
+            container.innerHTML = services.map(service => `
+                <div class="service-card ${selectedService && selectedService.id === service.id ? 'selected' : ''}" 
+                     onclick="selectService(${service.id})">
+                    <div class="service-icon" style="background: ${service.gradient}">
+                        ${service.emoji}
+                    </div>
+                    <div class="service-info">
+                        <div class="service-name">${service.name}</div>
+                        <div class="service-meta">${service.duration} мин</div>
+                    </div>
+                    <div class="service-price">${service.price.toLocaleString()} ₽</div>
+                </div>
+            `).join('');
+        }
+
+        // Select service
+        function selectService(id) {
+            selectedService = services.find(s => s.id === id);
+            renderServices();
+            updateButton();
+            haptic('light');
+        }
+
+        // Render masters
+        function renderMasters() {
+            const container = document.getElementById('mastersList');
+            container.innerHTML = masters.map(master => `
+                <div class="master-card ${selectedMaster && selectedMaster.id === master.id ? 'selected' : ''}" 
+                     onclick="selectMaster(${master.id})">
+                    <div class="master-avatar" style="background: ${master.gradient}">
+                        ${master.emoji}
+                    </div>
+                    <div class="master-info">
+                        <div class="master-name">${master.name}</div>
+                        <div class="master-rating">
+                            ${renderStars(master.rating)}
+                            <span class="rating-value">${master.rating}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Render stars
+        function renderStars(rating) {
+            let stars = '';
+            for (let i = 1; i <= 5; i++) {
+                stars += `<span class="star ${i <= Math.round(rating) ? '' : 'empty'}">★</span>`;
+            }
+            return stars;
+        }
+
+        // Select master
+        function selectMaster(id) {
+            selectedMaster = masters.find(m => m.id === id);
+            renderMasters();
+            updateButton();
+            haptic('light');
+        }
+
+        // Render calendar (next 7 days)
+        function renderCalendar() {
+            const container = document.getElementById('calendarGrid');
+            const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+            const months = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+            let html = '';
+            const today = new Date();
+
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(today);
+                date.setDate(today.getDate() + i);
+                const dateStr = date.toISOString().split('T')[0];
+                const isSelected = selectedDate === dateStr;
+                const isToday = i === 0;
+
+                html += `
+                    <div class="day-cell ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''}" 
+                         onclick="selectDate('${dateStr}')">
+                        <div class="day-number">${date.getDate()}</div>
+                        <div class="day-name">${days[date.getDay()]}</div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Select date
+        function selectDate(dateStr) {
+            selectedDate = dateStr;
+            renderCalendar();
+            updateButton();
+            haptic('light');
+        }
+
+        // Render time slots
+        function renderTimeSlots() {
+            const container = document.getElementById('timeSlots');
+            container.innerHTML = timeSlots.map(time => {
+                const isDisabled = disabledSlots.has(time);
+                const isSelected = selectedTime === time;
+                return `
+                    <div class="time-slot ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}" 
+                         onclick="selectTime('${time}')">
+                        ${time}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Select time
+        function selectTime(time) {
+            if (disabledSlots.has(time)) return;
+            selectedTime = time;
+            renderTimeSlots();
+            updateButton();
+            haptic('light');
+        }
+
+        // Render confirmation
+        function renderConfirmation() {
+            const date = new Date(selectedDate);
+            const days = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+            const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+            const container = document.getElementById('confirmCard');
+            container.innerHTML = `
+                <div class="confirm-icon">${selectedService.emoji}</div>
+                <div class="confirm-title">Подтверждение записи</div>
+                <div class="confirm-row">
+                    <span class="confirm-label">Услуга</span>
+                    <span class="confirm-value">${selectedService.name}</span>
+                </div>
+                <div class="confirm-row">
+                    <span class="confirm-label">Мастер</span>
+                    <span class="confirm-value">${selectedMaster.name}</span>
+                </div>
+                <div class="confirm-row">
+                    <span class="confirm-label">Дата</span>
+                    <span class="confirm-value">${date.getDate()} ${months[date.getMonth()]}, ${days[date.getDay()]}</span>
+                </div>
+                <div class="confirm-row">
+                    <span class="confirm-label">Время</span>
+                    <span class="confirm-value">${selectedTime}</span>
+                </div>
+                <div class="confirm-row">
+                    <span class="confirm-label">Длительность</span>
+                    <span class="confirm-value">${selectedService.duration} мин</span>
+                </div>
+                <div class="confirm-row">
+                    <span class="confirm-label">Стоимость</span>
+                    <span class="confirm-value" style="color: var(--tg-theme-link-color, #f093fb); font-size: 16px;">${selectedService.price.toLocaleString()} ₽</span>
+                </div>
+            `;
+        }
+
+        // Update steps indicator
+        function updateSteps() {
+            for (let i = 1; i <= 4; i++) {
+                const dot = document.getElementById(`dot-${i}`);
+                dot.classList.remove('active', 'completed');
+
+                if (i < currentStep) {
+                    dot.classList.add('completed');
+                    dot.textContent = '✓';
+                } else if (i === currentStep) {
+                    dot.classList.add('active');
+                    dot.textContent = i;
+                } else {
+                    dot.textContent = i;
+                }
+
+                if (i < 4) {
+                    const line = document.getElementById(`line-${i}`);
+                    line.classList.toggle('active', i < currentStep);
+                }
+            }
+        }
+
+        // Update button state
+        function updateButton() {
+            const btn = document.getElementById('nextBtn');
+            let enabled = false;
+
+            switch (currentStep) {
+                case 1: enabled = selectedService !== null; break;
+                case 2: enabled = selectedMaster !== null; break;
+                case 3: enabled = selectedDate !== null; break;
+                case 4: enabled = selectedTime !== null; break;
+                case 5: enabled = true; break;
+            }
+
+            btn.classList.toggle('enabled', enabled);
+
+            if (currentStep === 5) {
+                btn.textContent = '✨ Записаться';
+            } else if (currentStep === 4) {
+                btn.textContent = 'Подтвердить';
+            } else {
+                btn.textContent = 'Далее';
+            }
+        }
+
+        // Next step
+        function nextStep() {
+            if (currentStep === 5) {
+                submitBooking();
+                return;
+            }
+
+            // Hide current
+            const currentEl = document.getElementById(`step-${currentStep}`);
+            currentEl.style.animation = 'slideOut 0.3s ease forwards';
+
+            setTimeout(() => {
+                currentEl.classList.remove('active');
+                currentEl.style.animation = '';
+
+                currentStep++;
+
+                // Show next
+                let nextId = currentStep <= 4 ? `step-${currentStep}` : 'step-confirm';
+                const nextEl = document.getElementById(nextId);
+                nextEl.classList.add('active');
+
+                // Render content for new step
+                switch (currentStep) {
+                    case 2: renderMasters(); break;
+                    case 3: renderCalendar(); break;
+                    case 4: renderTimeSlots(); break;
+                    case 5: renderConfirmation(); break;
+                }
+
+                updateSteps();
+                updateButton();
+                haptic('medium');
+            }, 300);
+        }
+
+        // Submit booking
+        function submitBooking() {
+            const bookingData = {
+                service: {
+                    id: selectedService.id,
+                    name: selectedService.name,
+                    price: selectedService.price,
+                    duration: selectedService.duration
+                },
+                master: {
+                    id: selectedMaster.id,
+                    name: selectedMaster.name
+                },
+                date: selectedDate,
+                time: selectedTime
+            };
+
+            // Show success
+            document.getElementById('successOverlay').classList.add('show');
+            haptic('success');
+
+            // Send data after animation
+            setTimeout(() => {
+                tg.sendData(JSON.stringify(bookingData));
+            }, 1500);
+        }
+
+        // Haptic feedback helper
+        function haptic(type) {
+            if (tg.HapticFeedback) {
+                if (type === 'success') {
+                    tg.HapticFeedback.notificationOccurred('success');
+                } else {
+                    tg.HapticFeedback.impactOccurred(type);
+                }
+            }
+        }
+
+        // Back button
+        tg.BackButton.onClick(() => {
+            if (currentStep > 1) {
+                const currentEl = document.getElementById(currentStep <= 4 ? `step-${currentStep}` : 'step-confirm');
+                currentEl.classList.remove('active');
+
+                currentStep--;
+                const prevEl = document.getElementById(`step-${currentStep}`);
+                prevEl.classList.add('active');
+
+                updateSteps();
+                updateButton();
+
+                if (currentStep === 1) {
+                    tg.BackButton.hide();
+                }
+            }
+        });
+
+        // Show back button when not on first step
+        const originalNextStep = nextStep;
+
+        // Override to manage back button
+        const _nextStep = nextStep;
+        nextStep = function() {
+            _nextStep();
+            if (currentStep > 1) {
+                tg.BackButton.show();
+            }
+        };
+
+        // Initialize
+        renderServices();
+        updateButton();
+    </script>
+</body>
+</html>
